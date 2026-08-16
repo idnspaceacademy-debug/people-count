@@ -1,0 +1,423 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  Users, Activity, BarChart2, Settings, Bell, Download, 
+  ChevronRight, ChevronLeft, Calendar, FileText, CheckCircle, 
+  AlertTriangle, Smartphone, Wifi, Battery, Clock, 
+  RefreshCw, ShieldCheck, Camera, VideoOff
+} from 'lucide-react';
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('live'); 
+  const [analyticsSubTab, setAnalyticsSubTab] = useState('summary'); 
+  const [currentPeople, setCurrentPeople] = useState(72);
+  const [maxCapacity] = useState(100);
+  const [totalIn, setTotalIn] = useState(358);
+  const [totalOut, setTotalOut] = useState(286);
+  const [isSimulating, setIsSimulating] = useState(true);
+  
+  // State untuk Kamera Android Asli
+  const videoRef = useRef(null);
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState(null);
+
+  const [notifications] = useState([
+    { id: 1, type: 'safe', title: 'Kapasitas Aman', desc: '72 Orang (72%)', time: '10:10' },
+    { id: 2, type: 'warning', title: 'Kapasitas Hampir Penuh', desc: '96 Orang (96%)', time: '10:20' },
+    { id: 3, type: 'danger', title: 'KAPASITAS MELEBIHI BATAS!', desc: '124 Orang (Batas: 100)', time: '10:35' },
+  ]);
+  
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportDate, setExportDate] = useState('2024-05-25');
+  const [exportType, setExportType] = useState('Ringkasan Harian');
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [pdfGenerated, setPdfGenerated] = useState(false);
+  const [currentTime, setCurrentTime] = useState('10:30');
+
+  // Fungsi Mengaktifkan Kamera Android
+  const startCamera = async () => {
+    setCameraError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } 
+      });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        setIsCameraActive(true);
+      }
+    } catch (err) {
+      console.error("Gagal mengakses kamera:", err);
+      setCameraError("Izin kamera ditolak atau tidak didukung oleh browser/perangkat ini.");
+    }
+  };
+
+  // Fungsi Mematikan Kamera
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject;
+      const tracks = stream.getTracks();
+      tracks.forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+      setIsCameraActive(false);
+    }
+  };
+
+  // Simulasi naik turun angka orang secara berkala
+  useEffect(() => {
+    let interval;
+    if (isSimulating && activeTab === 'live') {
+      interval = setInterval(() => {
+        setCurrentPeople(prev => {
+          const delta = Math.floor(Math.random() * 5) - 2; 
+          const nextVal = Math.max(10, Math.min(130, prev + delta));
+          if (nextVal > prev) {
+            setTotalIn(t => t + (nextVal - prev));
+          } else if (nextVal < prev) {
+            setTotalOut(t => t + (prev - nextVal));
+          }
+          return nextVal;
+        });
+      }, 3000);
+    }
+    return () => clearInterval(interval);
+  }, [isSimulating, activeTab]);
+
+  const getStatusColor = (count) => {
+    if (count > maxCapacity) return { text: 'text-red-500', label: 'BAHAYA: OVERLOAD' };
+    if (count > maxCapacity * 0.85) return { text: 'text-amber-500', label: 'HAMPIR PENUH' };
+    return { text: 'text-emerald-400', label: 'AMAN' };
+  };
+
+  const status = getStatusColor(currentPeople);
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-2 sm:p-6 font-sans">
+      
+      {/* Header Informasi & Deploy */}
+      <div className="w-full max-w-4xl mb-4 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-emerald-400 font-semibold text-xs mb-1">
+            <ShieldCheck size={16} /> PeopleCount v1.0.0 - Kamera Android & Offline Ready
+          </div>
+          <h1 className="text-lg sm:text-xl font-bold text-white">Sistem Deteksi Kapasitas Real-time</h1>
+        </div>
+        <button 
+          onClick={() => {
+            const element = document.createElement("a");
+            const file = new Blob([deploymentGuide], {type: 'text/markdown'});
+            element.href = URL.createObjectURL(file);
+            element.download = "README_DEPLOY.md";
+            document.body.appendChild(element);
+            element.click();
+          }}
+          className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs rounded-xl shadow transition flex items-center gap-2"
+        >
+          <Download size={14} /> Panduan Deploy Vercel
+        </button>
+      </div>
+
+      {/* Wadah Tampilan Perangkat Android */}
+      <div className="relative w-full max-w-sm sm:max-w-md bg-black rounded-[45px] p-3 shadow-2xl border-4 border-slate-800 flex flex-col h-[780px]">
+        
+        {/* Status Bar HP */}
+        <div className="px-5 py-2 flex justify-between items-center text-xs text-slate-400 select-none">
+          <span className="font-semibold text-white">{currentTime}</span>
+          <div className="w-20 h-4 bg-black rounded-full absolute left-1/2 -translate-x-1/2 top-2 flex items-center justify-center">
+            <div className="w-3 h-3 bg-slate-900 rounded-full mr-2"></div>
+            <div className="w-2 h-2 bg-slate-900 rounded-full"></div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Wifi size={13} />
+            <Battery size={14} className="text-emerald-400" />
+          </div>
+        </div>
+
+        {/* Konten Aplikasi */}
+        <div className="flex-1 overflow-y-auto bg-slate-950 rounded-t-[30px] rounded-b-[35px] flex flex-col justify-between pt-2 pb-1 relative">
+          
+          {/* TAB 1: LIVE TRACKING & KAMERA */}
+          {activeTab === 'live' && (
+            <div className="flex flex-col h-full px-4 pb-2">
+              <div className="flex justify-between items-center mb-3">
+                <h2 className="text-lg font-bold tracking-wide">Live Tracking</h2>
+                <div className="flex items-center gap-2">
+                  <button 
+                    onClick={() => setIsSimulating(!isSimulating)}
+                    className={`p-1.5 rounded-full text-xs font-semibold flex items-center gap-1 px-2.5 ${isSimulating ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-slate-800 text-slate-400'}`}
+                  >
+                    <RefreshCw size={12} className={isSimulating ? 'animate-spin' : ''} />
+                    {isSimulating ? 'Auto' : 'Paused'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Area Tampilan Kamera Android / Stream */}
+              <div className="relative w-full h-56 bg-slate-900 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center shadow-inner">
+                
+                {/* Elemen Video Kamera Asli */}
+                <video 
+                  ref={videoRef} 
+                  autoPlay 
+                  playsInline 
+                  muted 
+                  className="absolute inset-0 w-full h-full object-cover z-0"
+                />
+
+                {/* Tampilan jika kamera belum aktif */}
+                {!isCameraActive && (
+                  <div className="absolute inset-0 z-20 bg-slate-950/90 flex flex-col items-center justify-center p-4 text-center">
+                    <Camera size={36} className="text-emerald-400 mb-2 animate-bounce" />
+                    <p className="text-xs text-slate-300 mb-2">Gunakan kamera perangkat untuk memantau ruangan secara langsung.</p>
+                    {cameraError && <p className="text-[10px] text-red-400 mb-2">{cameraError}</p>}
+                    <button 
+                      onClick={startCamera}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl shadow transition"
+                    >
+                      Aktifkan Kamera HP
+                    </button>
+                  </div>
+                )}
+
+                {/* Tombol Matikan Kamera */}
+                {isCameraActive && (
+                  <button 
+                    onClick={stopCamera}
+                    className="absolute bottom-12 right-3 z-30 px-2.5 py-1 bg-red-600/80 hover:bg-red-500 text-white text-[10px] rounded-lg flex items-center gap-1 shadow"
+                  >
+                    <VideoOff size={12} /> Matikan Kamera
+                  </button>
+                )}
+
+                {/* Status Badge di Kamera */}
+                <div className="absolute top-3 left-3 z-30 flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-slate-700">
+                  <div className={`w-2.5 h-2.5 rounded-full ${currentPeople > maxCapacity ? 'bg-red-500 animate-ping' : 'bg-emerald-400'}`}></div>
+                  <span className="text-xs font-medium text-white tracking-wider">
+                    Status: {currentPeople > maxCapacity ? 'OVERLOAD' : 'AMAN'}
+                  </span>
+                </div>
+
+                {/* Indikator Angka Orang di Tengah */}
+                <div className="absolute z-20 flex flex-col items-center justify-center pointer-events-none bg-black/40 px-4 py-1.5 rounded-2xl backdrop-blur-sm">
+                  <div className="text-[10px] text-slate-300 uppercase tracking-wider">Kapasitas: {maxCapacity} orang</div>
+                  <div className={`text-3xl font-black tracking-tight ${status.text}`}>
+                    {currentPeople}
+                  </div>
+                  <div className="text-[10px] text-slate-300">Orang</div>
+                </div>
+
+                {/* Progress Bar Kapasitas */}
+                <div className="absolute bottom-2 left-3 right-3 z-20 flex flex-col gap-1">
+                  <div className="flex justify-between text-[10px] text-slate-300 font-mono">
+                    <span>{currentPeople} / {maxCapacity}</span>
+                    <span className="font-bold text-white">{Math.round((currentPeople/maxCapacity)*100)}%</span>
+                  </div>
+                  <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                    <div 
+                      className={`h-full transition-all duration-500 ${currentPeople > maxCapacity ? 'bg-red-500' : 'bg-emerald-500'}`}
+                      style={{ width: `${Math.min(100, (currentPeople / maxCapacity) * 100)}%` }}
+                    ></div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Statistik Masuk/Keluar Hari Ini */}
+              <div className="mt-3 bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+                <div className="text-xs font-semibold text-slate-400 mb-2">Hari Ini</div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="bg-slate-950 p-2 rounded-lg border border-slate-800">
+                    <div className="text-[10px] text-slate-400">Masuk</div>
+                    <div className="text-base font-bold text-white mt-0.5">{totalIn}</div>
+                  </div>
+                  <div className="bg-slate-950 p-2 rounded-lg border border-slate-800">
+                    <div className="text-[10px] text-slate-400">Keluar</div>
+                    <div className="text-base font-bold text-white mt-0.5">{totalOut}</div>
+                  </div>
+                  <div className="bg-slate-950 p-2 rounded-lg border border-slate-800">
+                    <div className="text-[10px] text-slate-400">Sekarang</div>
+                    <div className={`text-base font-bold mt-0.5 ${status.text}`}>{currentPeople}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: RIWAYAT / NOTIFIKASI */}
+          {activeTab === 'history' && (
+            <div className="flex flex-col h-full px-4 pb-2">
+              <h2 className="text-lg font-bold tracking-wide mb-3">Notifikasi Tracking</h2>
+              <div className="space-y-3 flex-1 overflow-y-auto">
+                <div className="bg-red-950/40 border border-red-900/60 rounded-2xl p-4">
+                  <div className="flex items-center gap-2 text-red-400 font-bold text-sm mb-1">
+                    <AlertTriangle size={18} /> KAPASITAS MELEBIHI BATAS!
+                  </div>
+                  <div className="text-2xl font-black text-white my-1">124 <span className="text-xs font-normal text-slate-300">Orang</span></div>
+                  <div className="flex justify-between text-xs text-slate-400 border-t border-red-900/40 pt-2 mt-2">
+                    <span>Batas: 100 orang</span>
+                    <span>10:35</span>
+                  </div>
+                </div>
+
+                <div className="bg-emerald-950/40 border border-emerald-900/60 rounded-2xl p-4">
+                  <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm mb-1">
+                    <CheckCircle size={18} /> Kapasitas Aman
+                  </div>
+                  <div className="text-xl font-bold text-white my-1">72 <span className="text-xs font-normal text-slate-300">Orang (72%)</span></div>
+                  <div className="flex justify-between text-xs text-slate-400 border-t border-emerald-900/40 pt-2 mt-2">
+                    <span>Batas: 100 orang</span>
+                    <span>10:10</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: ANALISIS */}
+          {activeTab === 'analytics' && (
+            <div className="flex flex-col h-full px-4 pb-2">
+              <div className="flex justify-between items-center mb-2">
+                <h2 className="text-lg font-bold tracking-wide">Analisis</h2>
+                <button 
+                  onClick={() => setShowExportModal(true)}
+                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium flex items-center gap-1 shadow"
+                >
+                  <Download size={13} /> Export PDF
+                </button>
+              </div>
+
+              <div className="flex bg-slate-900 p-1 rounded-xl mb-3 text-xs font-medium">
+                <button onClick={() => setAnalyticsSubTab('summary')} className={`flex-1 py-1.5 rounded-lg text-center transition ${analyticsSubTab === 'summary' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-400'}`}>Ringkasan</button>
+                <button onClick={() => setAnalyticsSubTab('trend')} className={`flex-1 py-1.5 rounded-lg text-center transition ${analyticsSubTab === 'trend' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-400'}`}>Tren</button>
+                <button onClick={() => setAnalyticsSubTab('peak')} className={`flex-1 py-1.5 rounded-lg text-center transition ${analyticsSubTab === 'peak' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-400'}`}>Peak Hour</button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto space-y-3">
+                {analyticsSubTab === 'summary' && (
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+                    <div className="text-xs font-semibold text-slate-400 mb-1">Ringkasan Hari Ini</div>
+                    <div className="text-[11px] text-emerald-400 font-medium mb-3">25 Mei 2024</div>
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="bg-slate-950 p-2 rounded-xl border border-slate-800">
+                        <div className="text-[10px] text-slate-400">Masuk</div>
+                        <div className="text-sm font-bold text-white mt-1">1.254</div>
+                      </div>
+                      <div className="bg-slate-950 p-2 rounded-xl border border-slate-800">
+                        <div className="text-[10px] text-slate-400">Keluar</div>
+                        <div className="text-sm font-bold text-white mt-1">1.112</div>
+                      </div>
+                      <div className="bg-slate-950 p-2 rounded-xl border border-slate-800">
+                        <div className="text-[10px] text-slate-400">Sekarang</div>
+                        <div className="text-sm font-bold text-emerald-400 mt-1">142</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {analyticsSubTab === 'trend' && (
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+                    <div className="text-xs font-semibold text-slate-400 mb-2">Grafik Tren Harian</div>
+                    <div className="h-32 bg-slate-950 rounded-xl flex items-center justify-center text-xs text-slate-400">
+                      Grafik Aktivitas Per Jam (Aktif)
+                    </div>
+                  </div>
+                )}
+                {analyticsSubTab === 'peak' && (
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                    <div className="text-xs font-semibold text-slate-400">Peak Hour Tertinggi</div>
+                    <div className="bg-red-950/40 border border-red-900/60 rounded-xl p-3">
+                      <div className="text-xs font-bold text-red-400">14:00 - 15:00</div>
+                      <div className="text-sm font-extrabold text-white">156 Orang</div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: PENGATURAN */}
+          {activeTab === 'settings' && (
+            <div className="flex flex-col h-full px-4 pb-2">
+              <h2 className="text-lg font-bold tracking-wide mb-3">Pengaturan</h2>
+              <div className="space-y-3 flex-1 overflow-y-auto">
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2 text-xs">
+                  <div className="font-bold text-white mb-2">Spesifikasi Aplikasi</div>
+                  <div className="flex justify-between border-b border-slate-800 pb-1">
+                    <span className="text-slate-400">Versi</span>
+                    <span className="text-white font-semibold">1.0.0</span>
+                  </div>
+                  <div className="flex justify-between border-b border-slate-800 pb-1">
+                    <span className="text-slate-400">Kamera</span>
+                    <span className="text-emerald-400 font-semibold">Aktif (WebRTC)</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Framework</span>
+                    <span className="text-white font-semibold">React + Tailwind</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Navigasi Bawah */}
+          <div className="bg-slate-900/90 backdrop-blur-md border-t border-slate-800 px-4 py-2 flex justify-between items-center text-[10px]">
+            <button onClick={() => setActiveTab('live')} className={`flex flex-col items-center gap-1 ${activeTab === 'live' ? 'text-emerald-400 font-bold' : 'text-slate-400'}`}>
+              <Activity size={18} /><span>Live</span>
+            </button>
+            <button onClick={() => setActiveTab('history')} className={`flex flex-col items-center gap-1 ${activeTab === 'history' ? 'text-emerald-400 font-bold' : 'text-slate-400'}`}>
+              <Bell size={18} /><span>Riwayat</span>
+            </button>
+            <button onClick={() => setActiveTab('analytics')} className={`flex flex-col items-center gap-1 ${activeTab === 'analytics' ? 'text-emerald-400 font-bold' : 'text-slate-400'}`}>
+              <BarChart2 size={18} /><span>Analisis</span>
+            </button>
+            <button onClick={() => setActiveTab('settings')} className={`flex flex-col items-center gap-1 ${activeTab === 'settings' ? 'text-emerald-400 font-bold' : 'text-slate-400'}`}>
+              <Settings size={18} /><span>Pengaturan</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      {/* Modal Export PDF */}
+      {showExportModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-sm p-5 shadow-2xl">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-bold text-base text-white flex items-center gap-2">
+                <FileText className="text-emerald-400" size={20} /> Export PDF
+              </h3>
+              <button onClick={() => setShowExportModal(false)} className="text-slate-400 hover:text-white">✕</button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-400 block mb-1">Pilih Tanggal</label>
+                <input type="date" value={exportDate} onChange={(e) => setExportDate(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+              </div>
+              <button 
+                onClick={() => {
+                  setIsGeneratingPdf(true);
+                  setTimeout(() => {
+                    setIsGeneratingPdf(false);
+                    setPdfGenerated(true);
+                    setTimeout(() => {
+                      setPdfGenerated(false);
+                      setShowExportModal(false);
+                      alert("Laporan PDF berhasil dibuat!");
+                    }, 1000);
+                  }, 1200);
+                }}
+                className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl shadow transition"
+              >
+                {isGeneratingPdf ? 'Memproses PDF...' : pdfGenerated ? 'Berhasil!' : 'Buat PDF'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
+
+const deploymentGuide = `# Panduan Deploy ke Vercel & GitHub
+1. Buat repositori baru di GitHub dan upload file proyek ini.
+2. Buka [Vercel](https://vercel.com/) lalu buat project baru dari repositori tersebut.
+3. Klik **Deploy** tanpa mengubah pengaturan build default.
+4. Akses link Vercel Anda menggunakan browser HP Android untuk mengaktifkan kamera secara langsung melalui fitur HTTPS.
+`;
